@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.vite/
+.npm-cache/
+src-tauri/target/
+src-tauri/gen/
+*.log
+.env
+.env.*
+!.env.example
+
