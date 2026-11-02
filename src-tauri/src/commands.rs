@@ -2,6 +2,7 @@ use tauri::State;
 
 use crate::{
     error::AppError,
+    export::{export_article, ExportFormat},
     models::{Article, KeyKind, ProviderSettings, SearchResult, SettingsView},
     providers::{FetchProvider, SearchProvider, SummaryProvider},
     state::AppState,
@@ -72,4 +73,13 @@ pub async fn summarize_article(
 #[tauri::command]
 pub fn recent_searches(state: State<'_, AppState>) -> Result<Vec<String>, AppError> {
     state.database.recent_searches(8)
+}
+
+#[tauri::command]
+pub fn save_article(
+    path: String,
+    article: Article,
+    format: ExportFormat,
+) -> Result<String, AppError> {
+    export_article(path, &article, format)
 }

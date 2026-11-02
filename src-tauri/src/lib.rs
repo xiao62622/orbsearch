@@ -2,6 +2,7 @@ mod article;
 mod commands;
 mod database;
 mod error;
+mod export;
 mod models;
 mod net;
 mod providers;
@@ -42,7 +43,8 @@ pub fn run() {
             commands::search,
             commands::fetch_article,
             commands::summarize_article,
-            commands::recent_searches
+            commands::recent_searches,
+            commands::save_article
         ])
         .run(tauri::generate_context!())
         .expect("failed to run OrbSearch");
