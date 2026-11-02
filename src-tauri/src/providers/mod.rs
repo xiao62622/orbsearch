@@ -1,0 +1,23 @@
+use async_trait::async_trait;
+
+use crate::{
+    error::AppError,
+    models::{Article, SearchResult},
+};
+
+#[async_trait]
+pub trait SearchProvider: Send + Sync {
+    fn name(&self) -> &str;
+    async fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchResult>, AppError>;
+}
+
+#[async_trait]
+pub trait FetchProvider: Send + Sync {
+    async fn fetch(&self, url: &str) -> Result<Article, AppError>;
+}
+
+#[async_trait]
+pub trait SummaryProvider: Send + Sync {
+    fn name(&self) -> &str;
+    async fn summarize(&self, article: &Article) -> Result<String, AppError>;
+}

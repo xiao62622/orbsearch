@@ -2,6 +2,8 @@ node_modules/
 dist/
 .vite/
 .npm-cache/
+.tools/
+.cargo/config.toml
 src-tauri/target/
 src-tauri/gen/
 *.log
