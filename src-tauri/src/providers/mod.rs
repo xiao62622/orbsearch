@@ -5,6 +5,14 @@ use crate::{
     models::{Article, SearchResult},
 };
 
+mod fetch;
+mod search;
+mod summary;
+
+pub use fetch::HttpPageProvider;
+pub use search::ConfiguredSearchProvider;
+pub use summary::ConfiguredSummaryProvider;
+
 #[async_trait]
 pub trait SearchProvider: Send + Sync {
     fn name(&self) -> &str;
@@ -18,6 +26,5 @@ pub trait FetchProvider: Send + Sync {
 
 #[async_trait]
 pub trait SummaryProvider: Send + Sync {
-    fn name(&self) -> &str;
     async fn summarize(&self, article: &Article) -> Result<String, AppError>;
 }

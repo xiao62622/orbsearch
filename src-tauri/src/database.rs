@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection};
 
 use crate::{error::AppError, models::ProviderSettings};
 
@@ -114,18 +114,6 @@ impl Database {
         let rows = statement.query_map(params![limit.min(20) as i64], |row| row.get(0))?;
 
         rows.collect::<Result<Vec<String>, _>>()
-            .map_err(AppError::from)
-    }
-
-    pub fn latest_search(&self) -> Result<Option<String>, AppError> {
-        let connection = self.connection.lock().map_err(lock_error)?;
-        connection
-            .query_row(
-                "SELECT query FROM search_history ORDER BY id DESC LIMIT 1",
-                [],
-                |row| row.get(0),
-            )
-            .optional()
             .map_err(AppError::from)
     }
 }

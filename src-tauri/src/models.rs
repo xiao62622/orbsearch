@@ -55,6 +55,11 @@ fn validate_optional_https_url(label: &str, value: &str) -> Result<(), AppError>
             "{label} URL must not contain a fragment"
         )));
     }
+    if crate::net::validate_static_public_url(value).is_err() {
+        return Err(AppError::Validation(format!(
+            "{label} URL must point to a public host"
+        )));
+    }
 
     Ok(())
 }

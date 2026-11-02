@@ -4,17 +4,24 @@ use crate::{
     database::Database,
     error::AppError,
     models::{KeyKind, ProviderSettings, SettingsView},
+    net::SafeHttpClient,
+    providers::{ConfiguredSearchProvider, ConfiguredSummaryProvider, HttpPageProvider},
     secret::SecretVault,
 };
 
 pub struct AppState {
     pub database: Database,
     pub vault: Arc<dyn SecretVault>,
+    pub http: SafeHttpClient,
 }
 
 impl AppState {
-    pub fn new(database: Database, vault: Arc<dyn SecretVault>) -> Self {
-        Self { database, vault }
+    pub fn new(database: Database, vault: Arc<dyn SecretVault>, http: SafeHttpClient) -> Self {
+        Self {
+            database,
+            vault,
+            http,
+        }
     }
 
     pub fn settings_view(&self) -> Result<SettingsView, AppError> {
@@ -43,6 +50,41 @@ impl AppState {
         self.database.save_settings(settings)?;
         self.settings_view()
     }
+
+    pub fn search_provider(&self) -> Result<ConfiguredSearchProvider, AppError> {
+        let settings = self.database.load_settings()?;
+        if settings.search_api_url.trim().is_empty() {
+            return Err(AppError::Configuration(
+                "configure a search API endpoint in settings".into(),
+            ));
+        }
+        let api_key = self.vault.get(KeyKind::SearchApi)?;
+        Ok(ConfiguredSearchProvider::new(
+            self.http.clone(),
+            settings.search_api_url,
+            api_key,
+        ))
+    }
+
+    pub fn fetch_provider(&self) -> HttpPageProvider {
+        HttpPageProvider::new(self.http.clone())
+    }
+
+    pub fn summary_provider(&self) -> Result<ConfiguredSummaryProvider, AppError> {
+        let settings = self.database.load_settings()?;
+        if settings.summary_api_url.trim().is_empty() || settings.summary_model.trim().is_empty() {
+            return Err(AppError::Configuration(
+                "configure a summary API endpoint and model in settings".into(),
+            ));
+        }
+        let api_key = self.vault.get(KeyKind::SummaryApi)?;
+        Ok(ConfiguredSummaryProvider::new(
+            self.http.clone(),
+            settings.summary_api_url,
+            settings.summary_model,
+            api_key,
+        ))
+    }
 }
 
 #[cfg(test)]
@@ -53,6 +95,7 @@ mod tests {
     use crate::{
         database::Database,
         models::{KeyKind, ProviderSettings},
+        net::SafeHttpClient,
         secret::{MemoryVault, SecretVault},
     };
 
@@ -60,7 +103,7 @@ mod tests {
     fn reports_key_status_without_exposing_values() {
         let database = Database::in_memory().expect("database");
         let vault = Arc::new(MemoryVault::new());
-        let state = AppState::new(database, vault.clone());
+        let state = AppState::new(database, vault.clone(), SafeHttpClient::new());
         let settings = ProviderSettings {
             search_api_url: "https://search.example.com/v1".into(),
             summary_api_url: String::new(),

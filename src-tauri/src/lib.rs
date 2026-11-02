@@ -1,13 +1,17 @@
+mod article;
 mod commands;
 mod database;
 mod error;
 mod models;
+mod net;
 mod providers;
 mod secret;
 mod state;
+mod text;
 
 use std::{fs, sync::Arc};
 
+use net::SafeHttpClient;
 use secret::SystemKeyringVault;
 use state::AppState;
 use tauri::Manager;
@@ -27,13 +31,18 @@ pub fn run() {
 
             let database = database::Database::open(&data_dir.join("orbsearch.sqlite3"))?;
             let vault = Arc::new(SystemKeyringVault::new("com.orbsearch.desktop"));
-            app.manage(AppState::new(database, vault));
+            let http = SafeHttpClient::new();
+            app.manage(AppState::new(database, vault, http));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::save_provider_settings,
-            commands::clear_api_key
+            commands::clear_api_key,
+            commands::search,
+            commands::fetch_article,
+            commands::summarize_article,
+            commands::recent_searches
         ])
         .run(tauri::generate_context!())
         .expect("failed to run OrbSearch");
