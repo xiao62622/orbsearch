@@ -72,8 +72,8 @@ impl SearchProvider for ConfiguredSearchProvider {
             )
             .await?;
         let items = parse_search_payload(&body)?;
-        let mut validation_jobs = Vec::with_capacity(items.len());
-        for item in items {
+        let mut validation_jobs = Vec::with_capacity(items.len().min(limit));
+        for item in items.into_iter().take(limit) {
             let client = self.client.clone();
             validation_jobs.push(async move {
                 let is_public = client.validate_public_url(&item.url).await.is_ok();
