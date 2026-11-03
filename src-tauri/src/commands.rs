@@ -1,4 +1,4 @@
-use tauri::State;
+use tauri::{Manager, State};
 
 use crate::{
     error::AppError,
@@ -6,6 +6,7 @@ use crate::{
     models::{Article, KeyKind, ProviderSettings, SearchResult, SettingsView},
     providers::{FetchProvider, SearchProvider, SummaryProvider},
     state::AppState,
+    window_shape,
 };
 
 #[tauri::command]
@@ -82,4 +83,12 @@ pub fn save_article(
     format: ExportFormat,
 ) -> Result<String, AppError> {
     export_article(path, &article, format)
+}
+
+#[tauri::command]
+pub fn set_window_shape(app: tauri::AppHandle, collapsed: bool) -> Result<(), AppError> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| AppError::Configuration("main window is unavailable".into()))?;
+    window_shape::set_collapsed(&window, collapsed)
 }

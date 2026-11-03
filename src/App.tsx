@@ -26,6 +26,7 @@ import {
   openOriginal,
   saveArticle,
   search,
+  setWindowShape,
   summarizeArticle,
 } from "./api";
 import { MarkdownReader } from "./components/MarkdownReader";
@@ -33,7 +34,7 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import type { Article, ExportFormat, SearchResult } from "./types";
 import { fileNameForTitle, hostForUrl, toUserMessage } from "./util";
 
-const COLLAPSED_SIZE = { width: 72, height: 72 };
+const COLLAPSED_SIZE = { width: 54, height: 54 };
 const EXPANDED_SIZE = { width: 440, height: 620 };
 
 type View = "search" | "reader" | "settings";
@@ -66,7 +67,23 @@ export default function App() {
     }
 
     const size = isOpen ? EXPANDED_SIZE : COLLAPSED_SIZE;
-    void getCurrentWindow().setSize(new LogicalSize(size.width, size.height));
+    const appWindow = getCurrentWindow();
+    let isActive = true;
+
+    void (async () => {
+      try {
+        await appWindow.setSize(new LogicalSize(size.width, size.height));
+        await setWindowShape(!isOpen);
+      } finally {
+        if (isActive) {
+          await appWindow.show();
+        }
+      }
+    })().catch(() => undefined);
+
+    return () => {
+      isActive = false;
+    };
   }, [isOpen]);
 
   useEffect(() => {

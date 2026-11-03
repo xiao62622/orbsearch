@@ -9,6 +9,7 @@ mod providers;
 mod secret;
 mod state;
 mod text;
+mod window_shape;
 
 use std::{fs, sync::Arc};
 
@@ -44,7 +45,8 @@ pub fn run() {
             commands::fetch_article,
             commands::summarize_article,
             commands::recent_searches,
-            commands::save_article
+            commands::save_article,
+            commands::set_window_shape
         ])
         .run(tauri::generate_context!())
         .expect("failed to run OrbSearch");

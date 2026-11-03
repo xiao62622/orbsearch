@@ -12,6 +12,7 @@ const apiMocks = vi.hoisted(() => ({
   saveArticle: vi.fn(),
   saveProviderSettings: vi.fn(),
   search: vi.fn(),
+  setWindowShape: vi.fn(),
   summarizeArticle: vi.fn(),
   isTauriRuntime: vi.fn(() => false),
 }));

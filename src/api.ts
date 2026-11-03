@@ -50,6 +50,10 @@ export function getRecentSearches(): Promise<string[]> {
   return invoke<string[]>("recent_searches");
 }
 
+export function setWindowShape(collapsed: boolean): Promise<void> {
+  return invoke<void>("set_window_shape", { collapsed });
+}
+
 export function saveArticle(
   path: string,
   article: Article,
