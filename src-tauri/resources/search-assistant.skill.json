@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "intents": [
+    {
+      "id": "programming",
+      "label": "技术文档",
+      "keywords": [
+        "api",
+        "bug",
+        "code",
+        "css",
+        "docs",
+        "documentation",
+        "github",
+        "javascript",
+        "python",
+        "react",
+        "rust",
+        "sdk",
+        "sql",
+        "tauri",
+        "typescript",
+        "代码",
+        "安装",
+        "开发",
+        "教程",
+        "文档",
+        "编程",
+        "报错",
+        "配置"
+      ],
+      "domainBoosts": {
+        "developer.mozilla.org": 34,
+        "docs.rs": 32,
+        "github.com": 28,
+        "learn.microsoft.com": 25,
+        "v2.tauri.app": 32,
+        "stackoverflow.com": 20
+      },
+      "contentBoosts": {
+        "documentation": 12,
+        "guide": 9,
+        "official": 10,
+        "tutorial": 8,
+        "官方": 10,
+        "教程": 8,
+        "文档": 10
+      }
+    },
+    {
+      "id": "academic",
+      "label": "学术资料",
+      "keywords": [
+        "arxiv",
+        "citation",
+        "doi",
+        "journal",
+        "paper",
+        "research",
+        "study",
+        "学术",
+        "引用",
+        "期刊",
+        "论文",
+        "研究"
+      ],
+      "domainBoosts": {
+        "acm.org": 30,
+        "arxiv.org": 34,
+        "doi.org": 30,
+        "ieee.org": 28,
+        "nature.com": 28,
+        "scholar.google.com": 24,
+        "springer.com": 22
+      },
+      "contentBoosts": {
+        "abstract": 10,
+        "journal": 9,
+        "pdf": 8,
+        "research": 8,
+        "论文": 9,
+        "研究": 8
+      }
+    },
+    {
+      "id": "news",
+      "label": "最新资讯",
+      "keywords": [
+        "breaking",
+        "latest",
+        "news",
+        "release",
+        "today",
+        "update",
+        "发布",
+        "新闻",
+        "最新",
+        "更新",
+        "今天",
+        "近期"
+      ],
+      "domainBoosts": {
+        "apnews.com": 24,
+        "bbc.com": 24,
+        "reuters.com": 28,
+        "新华网": 22,
+        "人民网": 22
+      },
+      "contentBoosts": {
+        "breaking": 12,
+        "latest": 9,
+        "news": 8,
+        "发布": 10,
+        "最新": 9,
+        "新闻": 8
+      }
+    },
+    {
+      "id": "shopping",
+      "label": "购物信息",
+      "keywords": [
+        "buy",
+        "coupon",
+        "deal",
+        "price",
+        "review",
+        "shopping",
+        "价格",
+        "优惠",
+        "购买",
+        "评测",
+        "购物",
+        "推荐"
+      ],
+      "domainBoosts": {
+        "amazon.com": 20,
+        "jd.com": 22,
+        "taobao.com": 20,
+        "tmall.com": 20
+      },
+      "contentBoosts": {
+        "coupon": 10,
+        "price": 8,
+        "review": 8,
+        "价格": 9,
+        "优惠": 9,
+        "评测": 8
+      }
+    }
+  ],
+  "genericDomainBoosts": {
+    "baike.baidu.com": 10,
+    "britannica.com": 12,
+    "wikipedia.org": 14
+  }
+}

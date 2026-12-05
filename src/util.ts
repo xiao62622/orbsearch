@@ -1,9 +1,17 @@
+import type { SearchRegion } from "./types";
+
 export function toUserMessage(reason: unknown): string {
   const message = String(reason ?? "");
   const normalized = message.toLowerCase();
 
   if (normalized.includes("configure a search api")) {
     return "请先在设置中配置搜索 API。";
+  }
+  if (
+    normalized.includes("built-in web search") ||
+    normalized.includes("public results")
+  ) {
+    return "内置搜索暂时没有返回可用网页。";
   }
   if (normalized.includes("configure a summary api")) {
     return "请先在设置中配置摘要 API 和模型。";
@@ -17,8 +25,36 @@ export function toUserMessage(reason: unknown): string {
   if (normalized.includes("rate limit")) {
     return "页面暂时限制了公开访问，请稍后重试。";
   }
+  if (normalized.includes("javascript")) {
+    return "该页面由脚本动态渲染，只能读取静态正文。可以点「打开原网页」查看。";
+  }
+  if (
+    normalized.includes("did not contain readable content") ||
+    normalized.includes("not enough readable text") ||
+    normalized.includes("empty document")
+  ) {
+    return "这个页面没有可直接读取的正文。可以点「打开原网页」查看。";
+  }
+  if (normalized.includes("not a readable html or text")) {
+    return "该链接不是网页正文，可能是 PDF、图片或下载文件。";
+  }
+  if (normalized.includes("redirect")) {
+    return "页面重定向次数过多，无法读取。";
+  }
   if (normalized.includes("timed out") || normalized.includes("timeout")) {
-    return "请求超时，请稍后重试。";
+    return "请求超时，该站点响应太慢或拒绝连接。可以点「打开原网页」查看。";
+  }
+  if (normalized.includes("could not connect")) {
+    return "无法连接到该站点，可能被站点或网络拦截。可以点「打开原网页」查看。";
+  }
+  if (normalized.includes("network request failed")) {
+    return "网络请求失败，请检查网络后重试。";
+  }
+  if (
+    normalized.includes("host lookup") ||
+    normalized.includes("did not resolve")
+  ) {
+    return "域名解析失败，该站点可能已下线。";
   }
   if (
     normalized.includes("public host") ||
@@ -60,4 +96,37 @@ export function hostForUrl(url: string): string {
   } catch {
     return "";
   }
+}
+export function searchRegionForUrl(url: string): SearchRegion {
+  let host = "";
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
+  } catch {
+    return "international";
+  }
+
+  const domesticHosts = [
+    "baidu.com",
+    "bilibili.com",
+    "csdn.net",
+    "douban.com",
+    "huawei.com",
+    "jd.com",
+    "sina.com",
+    "sohu.com",
+    "taobao.com",
+    "tencent.com",
+    "weibo.com",
+    "xiaohongshu.com",
+    "zhihu.com",
+  ];
+  return host.endsWith(".cn") ||
+    host.endsWith(".中国") ||
+    host.endsWith(".公司") ||
+    host.endsWith(".网络") ||
+    domesticHosts.some(
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`),
+    )
+    ? "domestic"
+    : "international";
 }

@@ -1,5 +1,6 @@
-import ReactMarkdown from "react-markdown";
-import { openOriginal } from "../api";
+import { LoaderCircle } from "lucide-react";
+import { createContext, useContext } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
 
 const ALLOWED_ELEMENTS = [
   "p",
@@ -22,35 +23,56 @@ const ALLOWED_ELEMENTS = [
 ];
 
 interface MarkdownReaderProps {
+  baseUrl: string;
   markdown: string;
+  isOpeningPage?: (url: string) => boolean;
+  onOpenOriginal: (url: string) => Promise<void>;
 }
 
-export function MarkdownReader({ markdown }: MarkdownReaderProps) {
+type LinkActions = Omit<MarkdownReaderProps, "markdown">;
+const LinkContext = createContext<LinkActions | null>(null);
+
+function resolveLink(href: string | undefined, baseUrl: string): string | null {
+  if (!href || href.startsWith("#")) {
+    return null;
+  }
+  try {
+    const url = new URL(href, baseUrl);
+    return ["http:", "https:"].includes(url.protocol) ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+const components: Components = {
+  a: function ArticleLink({ href, children }) {
+    const actions = useContext(LinkContext)!;
+    const url = resolveLink(href, actions.baseUrl);
+    const opening = !!url && !!actions.isOpeningPage?.(url);
+    return (
+      <a
+        href={url ?? undefined}
+        rel="noreferrer"
+        aria-busy={opening || undefined}
+        aria-disabled={opening || undefined}
+        onClick={(event) => {
+          event.preventDefault();
+          if (url && !opening) void actions.onOpenOriginal(url);
+        }}
+      >
+        {children}
+        {opening && <LoaderCircle aria-hidden="true" className="spin" size={13} />}
+      </a>
+    );
+  },
+};
+
+export function MarkdownReader({ markdown, ...actions }: MarkdownReaderProps) {
   return (
-    <ReactMarkdown
-      allowedElements={ALLOWED_ELEMENTS}
-      components={{
-        a({ href, children }) {
-          const isSafe = /^https?:\/\//i.test(href ?? "");
-          return (
-            <a
-              href={isSafe ? href : undefined}
-              rel="noreferrer"
-              onClick={(event) => {
-                event.preventDefault();
-                if (isSafe && href) {
-                  void openOriginal(href);
-                }
-              }}
-            >
-              {children}
-            </a>
-          );
-        },
-      }}
-      skipHtml
-    >
-      {markdown}
-    </ReactMarkdown>
+    <LinkContext.Provider value={actions}>
+      <ReactMarkdown allowedElements={ALLOWED_ELEMENTS} components={components} skipHtml>
+        {markdown}
+      </ReactMarkdown>
+    </LinkContext.Provider>
   );
 }

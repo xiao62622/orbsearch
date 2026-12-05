@@ -1,11 +1,16 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+
+use futures_util::future::{AbortHandle, AbortRegistration};
 
 use crate::{
     database::Database,
     error::AppError,
-    models::{KeyKind, ProviderSettings, SettingsView},
+    models::{KeyKind, ProviderSettings, SearchEngine, SettingsView},
     net::SafeHttpClient,
-    providers::{ConfiguredSearchProvider, ConfiguredSummaryProvider, HttpPageProvider},
+    providers::{
+        BuiltInSearchProvider, ConfiguredSearchProvider, ConfiguredSummaryProvider,
+        HttpPageProvider, SearchProvider,
+    },
     secret::SecretVault,
 };
 
@@ -13,6 +18,8 @@ pub struct AppState {
     pub database: Database,
     pub vault: Arc<dyn SecretVault>,
     pub http: SafeHttpClient,
+    active_search: Mutex<Option<AbortHandle>>,
+    active_suggestion: Mutex<Option<AbortHandle>>,
 }
 
 impl AppState {
@@ -21,15 +28,42 @@ impl AppState {
             database,
             vault,
             http,
+            active_search: Mutex::new(None),
+            active_suggestion: Mutex::new(None),
         }
+    }
+
+    pub fn replace_active_search(&self) -> Result<AbortRegistration, AppError> {
+        let (handle, registration) = AbortHandle::new_pair();
+        let mut active = self
+            .active_search
+            .lock()
+            .map_err(|_| AppError::Provider("search state is unavailable".into()))?;
+        if let Some(previous) = active.replace(handle) {
+            previous.abort();
+        }
+        Ok(registration)
+    }
+
+    pub fn replace_active_suggestion(&self) -> Result<AbortRegistration, AppError> {
+        let (handle, registration) = AbortHandle::new_pair();
+        let mut active = self
+            .active_suggestion
+            .lock()
+            .map_err(|_| AppError::Provider("suggestion state is unavailable".into()))?;
+        if let Some(previous) = active.replace(handle) {
+            previous.abort();
+        }
+        Ok(registration)
     }
 
     pub fn settings_view(&self) -> Result<SettingsView, AppError> {
         let settings = self.database.load_settings()?;
         Ok(SettingsView {
             settings,
-            search_key_configured: self.vault.contains(KeyKind::SearchApi)?,
-            summary_key_configured: self.vault.contains(KeyKind::SummaryApi)?,
+            search_key_configured: self.vault.contains(KeyKind::Search)?,
+            summary_key_configured: self.vault.contains(KeyKind::Summary)?,
+            safety_key_configured: self.vault.contains(KeyKind::Safety)?,
         })
     }
 
@@ -38,32 +72,56 @@ impl AppState {
         settings: &ProviderSettings,
         search_api_key: Option<&str>,
         summary_api_key: Option<&str>,
+        safety_api_key: Option<&str>,
     ) -> Result<SettingsView, AppError> {
         settings.validate()?;
 
         if let Some(key) = search_api_key.filter(|key| !key.trim().is_empty()) {
-            self.vault.set(KeyKind::SearchApi, key)?;
+            self.vault.set(KeyKind::Search, key)?;
         }
         if let Some(key) = summary_api_key.filter(|key| !key.trim().is_empty()) {
-            self.vault.set(KeyKind::SummaryApi, key)?;
+            self.vault.set(KeyKind::Summary, key)?;
         }
+        if let Some(key) = safety_api_key.filter(|key| !key.trim().is_empty()) {
+            self.vault.set(KeyKind::Safety, key)?;
+        }
+        self.http.set_proxy_url(&settings.app_proxy_url)?;
         self.database.save_settings(settings)?;
         self.settings_view()
     }
 
-    pub fn search_provider(&self) -> Result<ConfiguredSearchProvider, AppError> {
+    /// Returns the reputation endpoint and key only when both are configured.
+    pub fn safety_lookup(&self) -> Result<Option<(String, String)>, AppError> {
         let settings = self.database.load_settings()?;
+        let endpoint = settings.safety_api_url.trim();
+        if endpoint.is_empty() {
+            return Ok(None);
+        }
+        let Some(key) = self.vault.get(KeyKind::Safety)? else {
+            return Ok(None);
+        };
+        Ok(Some((endpoint.to_owned(), key)))
+    }
+
+    pub fn search_provider(
+        &self,
+        settings: &ProviderSettings,
+    ) -> Result<Box<dyn SearchProvider>, AppError> {
         if settings.search_api_url.trim().is_empty() {
-            return Err(AppError::Configuration(
-                "configure a search API endpoint in settings".into(),
+            return Ok(Box::new(
+                self.built_in_search_provider(settings.search_engine),
             ));
         }
-        let api_key = self.vault.get(KeyKind::SearchApi)?;
-        Ok(ConfiguredSearchProvider::new(
+        let api_key = self.vault.get(KeyKind::Search)?;
+        Ok(Box::new(ConfiguredSearchProvider::new(
             self.http.clone(),
-            settings.search_api_url,
+            settings.search_api_url.clone(),
             api_key,
-        ))
+        )))
+    }
+
+    pub fn built_in_search_provider(&self, engine: SearchEngine) -> BuiltInSearchProvider {
+        BuiltInSearchProvider::new(self.http.clone(), engine)
     }
 
     pub fn fetch_provider(&self) -> HttpPageProvider {
@@ -77,7 +135,7 @@ impl AppState {
                 "configure a summary API endpoint and model in settings".into(),
             ));
         }
-        let api_key = self.vault.get(KeyKind::SummaryApi)?;
+        let api_key = self.vault.get(KeyKind::Summary)?;
         Ok(ConfiguredSummaryProvider::new(
             self.http.clone(),
             settings.summary_api_url,
@@ -90,6 +148,8 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
+
+    use futures_util::future::Abortable;
 
     use super::AppState;
     use crate::{
@@ -106,19 +166,73 @@ mod tests {
         let state = AppState::new(database, vault.clone(), SafeHttpClient::new());
         let settings = ProviderSettings {
             search_api_url: "https://search.example.com/v1".into(),
+            search_engine: Default::default(),
             summary_api_url: String::new(),
             summary_model: String::new(),
+            safety_api_url: String::new(),
+            app_proxy_url: String::new(),
+            results_per_page: 8,
+            search_assistant_enabled: true,
+            research_enabled: false,
+            research_api_url: String::new(),
+            research_model: String::new(),
         };
 
         let view = state
-            .save_settings(&settings, Some("search-secret"), None)
+            .save_settings(&settings, Some("search-secret"), None, None)
             .expect("save");
 
         assert!(view.search_key_configured);
         assert!(!view.summary_key_configured);
         assert_eq!(
-            vault.get(KeyKind::SearchApi).expect("key"),
+            vault.get(KeyKind::Search).expect("key"),
             Some("search-secret".into())
         );
+    }
+
+    #[test]
+    fn uses_built_in_search_without_an_api_endpoint() {
+        let database = Database::in_memory().expect("database");
+        let state = AppState::new(
+            database,
+            Arc::new(MemoryVault::new()),
+            SafeHttpClient::new(),
+        );
+
+        let provider = state
+            .search_provider(&ProviderSettings::default())
+            .expect("built-in provider");
+
+        assert_eq!(provider.name(), "Built-in Web Search");
+    }
+
+    #[tokio::test]
+    async fn a_new_search_cancels_the_previous_one() {
+        let state = AppState::new(
+            Database::in_memory().expect("database"),
+            Arc::new(MemoryVault::new()),
+            SafeHttpClient::new(),
+        );
+        let previous = state.replace_active_search().expect("previous search");
+        let current = state.replace_active_search().expect("current search");
+        assert!(Abortable::new(async {}, previous).await.is_err());
+        assert!(Abortable::new(async {}, current).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_new_suggestion_cancels_the_previous_one() {
+        let state = AppState::new(
+            Database::in_memory().expect("database"),
+            Arc::new(MemoryVault::new()),
+            SafeHttpClient::new(),
+        );
+        let previous = state
+            .replace_active_suggestion()
+            .expect("previous suggestion");
+        let current = state
+            .replace_active_suggestion()
+            .expect("current suggestion");
+        assert!(Abortable::new(async {}, previous).await.is_err());
+        assert!(Abortable::new(async {}, current).await.is_ok());
     }
 }

@@ -3,6 +3,7 @@ dist/
 .vite/
 .npm-cache/
 .tools/
+.workbuddy/
 .cargo/config.toml
 src-tauri/target/
 src-tauri/gen/

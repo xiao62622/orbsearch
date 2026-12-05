@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use serde::Deserialize;
+use url::Url;
 
 use crate::{error::AppError, models::Article, net::SafeHttpClient, text::truncate_chars};
 
@@ -39,11 +40,22 @@ impl ConfiguredSummaryProvider {
     ) -> Self {
         Self {
             client,
-            endpoint,
+            endpoint: normalize_chat_endpoint(&endpoint),
             model,
             api_key,
         }
     }
+}
+
+fn normalize_chat_endpoint(endpoint: &str) -> String {
+    let Ok(mut url) = Url::parse(endpoint.trim()) else {
+        return endpoint.to_owned();
+    };
+    let path = url.path().trim_end_matches('/');
+    if path.ends_with("/v1") || path.ends_with("/api/v1") {
+        url.set_path(&format!("{path}/chat/completions"));
+    }
+    url.to_string()
 }
 
 #[async_trait]
@@ -85,5 +97,26 @@ impl SummaryProvider for ConfiguredSummaryProvider {
             .ok_or_else(|| AppError::Provider("summary API returned no summary".into()))?;
 
         Ok(truncate_chars(&summary, 4000))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_chat_endpoint;
+
+    #[test]
+    fn expands_openai_compatible_base_urls() {
+        assert_eq!(
+            normalize_chat_endpoint("https://api.deepseek.com/v1"),
+            "https://api.deepseek.com/v1/chat/completions"
+        );
+        assert_eq!(
+            normalize_chat_endpoint("https://example.com/api/v1/"),
+            "https://example.com/api/v1/chat/completions"
+        );
+        assert_eq!(
+            normalize_chat_endpoint("https://example.com/v1/chat/completions"),
+            "https://example.com/v1/chat/completions"
+        );
     }
 }

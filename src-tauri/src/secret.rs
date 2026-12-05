@@ -112,16 +112,16 @@ mod tests {
     fn stores_and_removes_secrets_outside_database() {
         let vault = MemoryVault::new();
         vault
-            .set(KeyKind::SearchApi, "test-secret")
+            .set(KeyKind::Search, "test-secret")
             .expect("set secret");
 
-        assert!(vault.contains(KeyKind::SearchApi).expect("contains"));
+        assert!(vault.contains(KeyKind::Search).expect("contains"));
         assert_eq!(
-            vault.get(KeyKind::SearchApi).expect("get"),
+            vault.get(KeyKind::Search).expect("get"),
             Some("test-secret".into())
         );
 
-        vault.delete(KeyKind::SearchApi).expect("delete");
-        assert!(!vault.contains(KeyKind::SearchApi).expect("contains"));
+        vault.delete(KeyKind::Search).expect("delete");
+        assert!(!vault.contains(KeyKind::Search).expect("contains"));
     }
 }

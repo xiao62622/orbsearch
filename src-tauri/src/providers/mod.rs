@@ -2,13 +2,15 @@ use async_trait::async_trait;
 
 use crate::{
     error::AppError,
-    models::{Article, SearchResult},
+    models::{Article, SearchPage},
 };
 
+mod crawler;
 mod fetch;
 mod search;
 mod summary;
 
+pub use crawler::BuiltInSearchProvider;
 pub use fetch::HttpPageProvider;
 pub use search::ConfiguredSearchProvider;
 pub use summary::ConfiguredSummaryProvider;
@@ -16,7 +18,12 @@ pub use summary::ConfiguredSummaryProvider;
 #[async_trait]
 pub trait SearchProvider: Send + Sync {
     fn name(&self) -> &str;
-    async fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchResult>, AppError>;
+    async fn search(
+        &self,
+        query: &str,
+        page: usize,
+        page_size: usize,
+    ) -> Result<SearchPage, AppError>;
 }
 
 #[async_trait]
